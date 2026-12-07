@@ -20,8 +20,8 @@ class AccessMom6(CMakePackage):
     maintainers("minghangli-uni", "harshula", "dougiesquire")
 
     # see license file in https://github.com/ACCESS-NRI/MOM6/blob/e92c971084e185cfd3902f18072320b45d583a54/LICENSE.md
-    license("LGPL-3.0-only", when="@:2026.01", checked_by="minghangli-uni")
-    license("Apache-2.0", when="@2026.05:", checked_by="dougiesquire")
+    license("LGPL-3.0-only", when="@2025.02.000:2026.01", checked_by="minghangli-uni")
+    license("Apache-2.0", when="@2026.05:,dev-gpu", checked_by="dougiesquire")
 
     version("stable", branch="2026.11", preferred=True)   # need to update branch for new major versions
     # NVHPC GPU offload support (+openmp_offload); not in any release yet, see
