@@ -1,0 +1,172 @@
+diff --git a/src/clib/pio_darray_int.c b/src/clib/pio_darray_int.c
+index 880ad61..b7e01e9 100644
+--- a/src/clib/pio_darray_int.c
++++ b/src/clib/pio_darray_int.c
+@@ -1076,16 +1076,36 @@ write_darray_multi_serial(file_desc_t *file, int nvars, int fndims, const int *v
+     /* Only IO tasks participate in this code. */
+     if (ios->ioproc)
+     {
+-        size_t tmp_start[fndims * num_regions]; /* A start array for each region. */
+-        size_t tmp_count[fndims * num_regions]; /* A count array for each region. */
++        /* num_regions grows with the local element count for
++         * non-contiguous decompositions, so the total size is unbounded.
++         * Allocating on the heap to avoid stack overflows. */
++        size_t *tmp_start = NULL; /* A start array for each region. */
++        size_t *tmp_count = NULL; /* A count array for each region. */
+
+         PLOG((3, "num_regions = %d", num_regions));
+
++        if (num_regions > 0)
++        {
++            size_t nelem = (size_t)fndims * (size_t)num_regions;
++            tmp_start = malloc(nelem * sizeof(size_t));
++            tmp_count = malloc(nelem * sizeof(size_t));
++            if (!tmp_start || !tmp_count)
++            {
++                free(tmp_start);
++                free(tmp_count);
++                return pio_err(ios, file, PIO_ENOMEM, __FILE__, __LINE__);
++            }
++        }
++
+         /* Fill the tmp_start and tmp_count arrays, which contain the
+          * start and count arrays for all regions. */
+         if ((ierr = find_all_start_count(region, num_regions, fndims, iodesc->ndims, vdesc,
+                                          tmp_start, tmp_count)))
++        {
++            free(tmp_start);
++            free(tmp_count);
+             return pio_err(ios, file, ierr, __FILE__, __LINE__);
++        }
+
+         /* Tasks other than 0 will send their data to task 0. */
+         if (ios->io_rank > 0)
+@@ -1094,7 +1114,11 @@ write_darray_multi_serial(file_desc_t *file, int nvars, int fndims, const int *v
+              * to task 0. */
+             if ((ierr = send_all_start_count(ios, iodesc, llen, num_regions, nvars, fndims,
+                                              tmp_start, tmp_count, iobuf)))
++            {
++                free(tmp_start);
++                free(tmp_count);
+                 return pio_err(ios, file, ierr, __FILE__, __LINE__);
++            }
+         }
+         else
+         {
+@@ -1102,8 +1126,15 @@ write_darray_multi_serial(file_desc_t *file, int nvars, int fndims, const int *v
+
+             if ((ierr = recv_and_write_data(file, varids, frame, iodesc, llen, num_regions, nvars, fndims,
+                                             tmp_start, tmp_count, iobuf)))
++            {
++                free(tmp_start);
++                free(tmp_count);
+                 return pio_err(ios, file, ierr, __FILE__, __LINE__);
++            }
+         }
++
++        free(tmp_start);
++        free(tmp_count);
+     }
+
+ #ifdef TIMING
+@@ -1462,11 +1493,29 @@ pio_read_darray_nc_serial(file_desc_t *file, io_desc_t *iodesc, int vid,
+         io_region *region;
+         size_t start[fndims];
+         size_t count[fndims];
+-        size_t tmp_start[fndims * iodesc->maxregions];
+-        size_t tmp_count[fndims * iodesc->maxregions];
+         size_t tmp_bufsize;
+         void *bufptr;
+
++        /* For a decomposition with many regions per IO task -- e.g. an
++         * ESMF mesh read via PIOc_InitDecomp_ReadOnly with PIO_REARR_SUBSET
++         * over scattered node ids might exceed the stack limit, and
++         * cause a stack overflow. Raising the stack limit might not
++         * be sufficient, and dependent on the problem setup.
++         * Allocating on the heap bypasses this stack limit issue. */
++        size_t *tmp_start = NULL;
++        size_t *tmp_count = NULL;
++        if (iodesc->maxregions > 0)
++        {
++            size_t nelem = (size_t)fndims * (size_t)iodesc->maxregions;
++            if (!(tmp_start = malloc(nelem * sizeof(size_t))))
++                return pio_err(ios, file, PIO_ENOMEM, __FILE__, __LINE__);
++            if (!(tmp_count = malloc(nelem * sizeof(size_t))))
++            {
++                free(tmp_start);
++                return pio_err(ios, file, PIO_ENOMEM, __FILE__, __LINE__);
++            }
++        }
++
+         /* buffer is incremented by byte and loffset is in terms of
+            the iodessc->mpitype so we need to multiply by the size of
+            the mpitype. */
+@@ -1566,8 +1615,23 @@ pio_read_darray_nc_serial(file_desc_t *file, io_desc_t *iodesc, int vid,
+              * other IO tasks. */
+             int maxregions = 0;
+             size_t loffset, regionsize;
+-            size_t this_start[fndims * iodesc->maxregions];
+-            size_t this_count[fndims * iodesc->maxregions];
++            /* Allocated on the heap to avoid any stack overflow issues */
++            size_t *this_start = NULL;
++            size_t *this_count = NULL;
++            if (iodesc->maxregions > 0)
++            {
++                size_t nelem = (size_t)fndims * (size_t)iodesc->maxregions;
++                this_start = malloc(nelem * sizeof(size_t));
++                this_count = malloc(nelem * sizeof(size_t));
++                if (!this_start || !this_count)
++                {
++                    free(this_start);
++                    free(this_count);
++                    free(tmp_start);
++                    free(tmp_count);
++                    return pio_err(ios, file, PIO_ENOMEM, __FILE__, __LINE__);
++                }
++            }
+
+             for (int rtask = 1; rtask <= ios->num_iotasks; rtask++)
+             {
+@@ -1686,10 +1750,22 @@ pio_read_darray_nc_serial(file_desc_t *file, io_desc_t *iodesc, int vid,
+
+                     if ((mpierr = MPI_Send(iobuf, tmp_bufsize, iodesc->mpitype, rtask,
+                                            4 * ios->num_iotasks + rtask, ios->io_comm)))
++                    {
++                        free(this_start);
++                        free(this_count);
++                        free(tmp_start);
++                        free(tmp_count);
+                         return check_mpi(NULL, file, mpierr, __FILE__, __LINE__);
++                    }
+                 }
+             }
++
++            free(this_start);
++            free(this_count);
+         }
++
++        free(tmp_start);
++        free(tmp_count);
+     }
+
+ #ifdef TIMING
+diff --git a/src/clib/pio_rearrange.c b/src/clib/pio_rearrange.c
+index 74627f6..905b79b 100644
+--- a/src/clib/pio_rearrange.c
++++ b/src/clib/pio_rearrange.c
+@@ -241,6 +241,15 @@ compute_maxIObuffersize(MPI_Comm io_comm, io_desc_t *iodesc)
+             totiosize += iosize;
+         }
+     }
++    /* The serial read path (pio_read_darray_nc_serial()) has IO task 0 read
++     * every other IO task's data into this buffer and send it back using that
++     * task's llen -- not its region sum. The subset rearranger collapses
++     * duplicate offsets when it builds iomap, so rllen (and hence the region
++     * sum computed above) can be strictly less than llen, and maxiobuflen
++     * would then be too small for the MPI_Send. Take the larger of the two so
++     * maxiobuflen bounds both. */
++    totiosize = max(totiosize, iodesc->llen);
++
+     PLOG((2, "compute_maxIObuffersize got totiosize = %lld", totiosize));
+
+     /* Share the max io buffer size with all io tasks. */
