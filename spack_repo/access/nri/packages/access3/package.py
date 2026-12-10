@@ -62,6 +62,8 @@ class Access3(CMakePackage):
         ),
         sticky=True  # force concretizer to not pick alternative variants
     )
+    # Turn on interprocedural optimisation, improves CICE inlining.
+    variant("ipo", default=True)
 
     # force user to supply a build combination
     conflicts(
