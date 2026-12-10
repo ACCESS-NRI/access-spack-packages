@@ -132,6 +132,8 @@ class Ems(MakefilePackage):
 
     def install(self, spec, prefix):
         mkdirp(prefix.bin)
+        mkdirp(prefix.log)
         install("model/hd/shoc", prefix.bin)
         install("model/hd-us/compas", prefix.bin)
         install("LICENSE.md", prefix)
+        install("config.log", prefix.log)
