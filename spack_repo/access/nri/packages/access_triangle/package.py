@@ -30,7 +30,15 @@ class AccessTriangle(MakefilePackage):
 
     # Make libX11 conditional on +showme
     depends_on("libx11", when="+showme", type="link")
-    
+
+    def flag_handler(self, name, flags):
+        # Triangle uses K&R-style declarations such as `void trifree();`.
+        # Under C23 (the default from GCC 15) these mean "takes no arguments",
+        # which conflicts with the definitions, so build as C17.
+        if name == "cflags":
+            flags.append("-std=gnu17")
+        return (flags, None, None)
+
     def edit(self, spec, prefix):
         """
         Below, we just copy in the 'configs'
