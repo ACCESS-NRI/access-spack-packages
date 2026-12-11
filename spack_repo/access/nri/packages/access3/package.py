@@ -62,6 +62,7 @@ class Access3(CMakePackage):
         ),
         sticky=True  # force concretizer to not pick alternative variants
     )
+    variant("ipo", default=True)  # IPO improves CICE inlining
 
     # force user to supply a build combination
     conflicts(

@@ -29,6 +29,7 @@ class AccessCice(CMakePackage):
     version("CICE6.6.0-1", tag="CICE6.6.0-1", commit="964a4455db3127d0c4681e6533f6d9733a5e8255")
 
     variant("openmp", default=False, sticky=True, description="Enable OpenMP")
+    variant("ipo", default=True)  # IPO improves CICE inlining
     variant(
         "access3",
         default=True,
