@@ -31,7 +31,7 @@ class Ems(MakefilePackage):
 
     def setup_build_environment(self, env):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
-        env.append_flags("CFLAGS", "-std=gnu89")
+        env.append_flags("CFLAGS", "-std=gnu99")
 
     def edit(self, spec, prefix):
         if spec.satisfies("platform=darwin"):
@@ -54,22 +54,6 @@ class Ems(MakefilePackage):
             "point *convex_hull(point *v,  int *count);\n"
             "point *concave_hull(delaunay *, point *, int *, int *, int **);",
             "model/hd-us/include/proto.h",
-            string=True,
-        )
-        # Semaphore fields exist only when pthread support is enabled.
-        filter_file(
-            "  e->sm_fill = NULL;",
-            "#ifdef HAVE_PTHREADS\n  e->sm_fill = NULL;",
-            "model/hd/control/scheduler.c",
-            "model/hd-us/control/scheduler.c",
-            string=True,
-        )
-        # Close the pthread guard after initializing both semaphore fields.
-        filter_file(
-            "  e->sm_dump = NULL;",
-            "  e->sm_dump = NULL;\n#endif",
-            "model/hd/control/scheduler.c",
-            "model/hd-us/control/scheduler.c",
             string=True,
         )
         configure = Executable("./conf/configure")
