@@ -48,6 +48,14 @@ class Ems(MakefilePackage):
             filter_file("MAXDOUBLE", "DBL_MAX", "lib/geom/poly.c", string=True)
             # The grid code needs integer limits, not the unavailable values.h.
             filter_file("#include <values.h>", "#include <limits.h>", "lib/grid/xytoij.c", string=True)
+        # COMPAS calls concave_hull without declaring its pointer return type.
+        filter_file(
+            "point *convex_hull(point *v,  int *count);",
+            "point *convex_hull(point *v,  int *count);\n"
+            "point *concave_hull(delaunay *, point *, int *, int *, int **);",
+            "model/hd-us/include/proto.h",
+            string=True,
+        )
         # Semaphore fields exist only when pthread support is enabled.
         filter_file(
             "  e->sm_fill = NULL;",
