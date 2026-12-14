@@ -2,22 +2,19 @@ diff --git a/src/Infrastructure/Mesh/src/Zoltan/lb_balance.c b/src/Infrastructur
 index af650c1..3fe4add 100644
 --- a/src/Infrastructure/Mesh/src/Zoltan/lb_balance.c
 +++ b/src/Infrastructure/Mesh/src/Zoltan/lb_balance.c
-@@ -53,13 +53,6 @@ static int search_hash_table(ZZ *, ZOLTAN_ID_PTR gid,
-                          struct Hash_Node **ht, int tableSize);
+@@ -54,11 +54,4 @@ static int search_hash_table(ZZ *, ZOLTAN_ID_PTR gid,
  static void free_hash_table(struct Hash_Node **ht, int tableSize);
 
 -/* Forward references */
 -void Zoltan_PartDist_MPIOp(
--  void *in,
--  void *inout,
--  int *len,
+-  void *in, 
+-  void *inout, 
+-  int *len, 
 -  MPI_Datatype *dptr);
 -
  /****************************************************************************/
  /****************************************************************************/
- /****************************************************************************/
-@@ -733,10 +726,6 @@ int local_parts = 0;
- int *local_parts_params = NULL;
+@@ -734,8 +727,4 @@ int *local_parts_params = NULL;
  int i, j, cnt, pcnt;
  int frac = 0, mod = 0;
 -MPI_Op op;
@@ -26,9 +23,7 @@ index af650c1..3fe4add 100644
 -  MPI_Op_create(&Zoltan_PartDist_MPIOp,1,&op);
 
    /* Check whether global parts or local parts parameters were used. */
-   inflag[0] = (zz->LB.Num_Global_Parts_Param != -1);
-@@ -747,8 +736,13 @@ MPI_User_function Zoltan_PartDist_MPIOp;
-   inflag[4] = (zz->LB.Num_Global_Parts_Param != zz->LB.Prev_Global_Parts_Param);
+@@ -748,6 +737,11 @@ MPI_User_function Zoltan_PartDist_MPIOp;
    inflag[5] = (zz->LB.Num_Local_Parts_Param != zz->LB.Prev_Local_Parts_Param);
 
 -  MPI_Allreduce(inflag, outflag, 6, MPI_INT, op, zz->Communicator);
@@ -42,18 +37,16 @@ index af650c1..3fe4add 100644
 +  MPI_Allreduce(&inflag[2], &outflag[2], 1, MPI_INT, MPI_MAX, zz->Communicator);
 
    if (!outflag[4] && !outflag[5]) {
-     /* Parameter values have not changed since last invocation of Zoltan. */
-@@ -971,25 +965,6 @@ static void free_hash_table(struct Hash_Node **ht, int tableSize)
-   ZOLTAN_FREE(ht + tableSize);
+@@ -972,23 +966,4 @@ static void free_hash_table(struct Hash_Node **ht, int tableSize)
    ZOLTAN_FREE(&ht);
  }
 -/*****************************************************************************/
 -/*****************************************************************************/
 -/*****************************************************************************/
 -void Zoltan_PartDist_MPIOp(
--  void *in,
--  void *inout,
--  int *len,
+-  void *in, 
+-  void *inout, 
+-  int *len, 
 -  MPI_Datatype *dptr)
 -{
 -int *int_in = (int *) in;
@@ -68,4 +61,3 @@ index af650c1..3fe4add 100644
 -}
 
  #ifdef __cplusplus
- } /* closing bracket for extern "C" */

@@ -1,5 +1,5 @@
 diff --git a/src/clib/pio_darray_int.c b/src/clib/pio_darray_int.c
-index 880ad61..b7e01e9 100644
+index 880ad61a..b7e01e9c 100644
 --- a/src/clib/pio_darray_int.c
 +++ b/src/clib/pio_darray_int.c
 @@ -1076,16 +1076,36 @@ write_darray_multi_serial(file_desc_t *file, int nvars, int fndims, const int *v
@@ -151,7 +151,7 @@ index 880ad61..b7e01e9 100644
 
  #ifdef TIMING
 diff --git a/src/clib/pio_rearrange.c b/src/clib/pio_rearrange.c
-index 74627f6..905b79b 100644
+index 74627f64..66534794 100644
 --- a/src/clib/pio_rearrange.c
 +++ b/src/clib/pio_rearrange.c
 @@ -241,6 +241,15 @@ compute_maxIObuffersize(MPI_Comm io_comm, io_desc_t *iodesc)
