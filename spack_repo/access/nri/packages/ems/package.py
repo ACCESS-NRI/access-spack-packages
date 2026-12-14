@@ -31,6 +31,7 @@ class Ems(MakefilePackage):
 
     def setup_build_environment(self, env):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
+        env.append_flags("CFLAGS", "-std=gnu89")
 
     def edit(self, spec, prefix):
         if spec.satisfies("platform=darwin"):
@@ -47,39 +48,6 @@ class Ems(MakefilePackage):
             filter_file("MAXDOUBLE", "DBL_MAX", "lib/geom/poly.c", string=True)
             # The grid code needs integer limits, not the unavailable values.h.
             filter_file("#include <values.h>", "#include <limits.h>", "lib/grid/xytoij.c", string=True)
-            # Replace the nonstandard finite() with the C99 isfinite() macro.
-            filter_file(
-                r"\bfinite\(",
-                "isfinite(",
-                "model/lib/ecology/cell.c",
-                "model/lib/ecology/ecofunct.c",
-                "model/lib/sediments/hd2sed.c",
-                "model/lib/sediments/sed2hd.c",
-            )
-        # Ecology calls these model functions without declarations, which modern C compilers reject.
-        filter_file(
-            '#include "bio_opt.h"',
-            '#include "bio_opt.h"\n'
-            "void write_text_att(int, int, const char *, const char *);\n"
-            "void write_date_created(int);",
-            "model/lib/ecology/include/ecology_internal.h",
-            string=True,
-        )
-        # COMPAS calls concave_hull without declaring its pointer return type.
-        filter_file(
-            "point *convex_hull(point *v,  int *count);",
-            "point *convex_hull(point *v,  int *count);\n"
-            "point *concave_hull(delaunay *, point *, int *, int *, int **);",
-            "model/hd-us/include/proto.h",
-            string=True,
-        )
-        # Declare the ecology tracer predicate before its first use.
-        filter_file(
-            "int is_tracer_type_optical(int type);",
-            "int is_tracer_type_ecology(int type);\nint is_tracer_type_optical(int type);",
-            "model/hd-us/tracers/tracer_info.c",
-            string=True,
-        )
         # Semaphore fields exist only when pthread support is enabled.
         filter_file(
             "  e->sm_fill = NULL;",
