@@ -48,6 +48,15 @@ class Ems(MakefilePackage):
             filter_file("MAXDOUBLE", "DBL_MAX", "lib/geom/poly.c", string=True)
             # The grid code needs integer limits, not the unavailable values.h.
             filter_file("#include <values.h>", "#include <limits.h>", "lib/grid/xytoij.c", string=True)
+        # Ecology calls these model functions without declarations, which modern C compilers reject.
+        filter_file(
+            '#include "bio_opt.h"',
+            '#include "bio_opt.h"\n'
+            "void write_text_att(int, int, const char *, const char *);\n"
+            "void write_date_created(int);",
+            "model/lib/ecology/include/ecology_internal.h",
+            string=True,
+        )
         # COMPAS calls concave_hull without declaring its pointer return type.
         filter_file(
             "point *convex_hull(point *v,  int *count);",
