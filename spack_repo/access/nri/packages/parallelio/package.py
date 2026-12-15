@@ -13,7 +13,7 @@ class Parallelio(Parallelio):
     variant("accessnri", default=False, sticky=True, description="Add ACCESS-NRI patches")
 
     # Fixes for https://github.com/ACCESS-NRI/access-spack-packages/issues/545.
-    # Both patches apply to, and build with, every release from 2.6.0 to 2.6.10.
+    # All three patches apply to, and build with, every release from 2.6.0 to 2.6.10.
     with when("+accessnri @2.6.0:2.6.10"):
         # PIOc_Init_Intracomm rejected valid num_iotasks/stride settings
         # (https://github.com/NCAR/ParallelIO/issues/1986). Source changes from
@@ -25,7 +25,14 @@ class Parallelio(Parallelio):
         # NetCDF-only subset of https://github.com/NCAR/ParallelIO/pull/2031.
         patch("pr2031-netcdf-only.patch")
 
+        # Test-only: tests/general/pio_rearr_opts.F90 and pio_rearr_opts2.F90 both
+        # define MODULE pio_rearr_opts_tgv, so building the tests in parallel races
+        # on its .mod file. Renames the second module; nothing installed changes.
+        patch("pio_rearr_opts2-unique-module-name.patch")
+
 
     def check(self):
         with working_dir(self.build_directory):
-            make("check", parallel=False)
+            # Without pio_rearr_opts2-unique-module-name.patch the tests can't be
+            # built in parallel, so only use -j when that patch is applied.
+            make("check", parallel=self.spec.satisfies("+accessnri @2.6.0:2.6.10"))
