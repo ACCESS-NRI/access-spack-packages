@@ -1,0 +1,12 @@
+spack:
+  include:
+  - path: $SPACK_MANIFEST_REPOSITORY_PATH/.github/build-ci/config/include
+  specs:
+  # Need to test the non-default variant which adds bugfix patches
+  - '{{ package }}'
+  - '{{ package }} +accessnri'
+  packages:
+    all:
+      require:
+        - '%access_oneapi'
+  view: false
