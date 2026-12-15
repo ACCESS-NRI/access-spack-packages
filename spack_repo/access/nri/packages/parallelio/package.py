@@ -24,3 +24,8 @@ class Parallelio(Parallelio):
         # the serial read buffer (https://github.com/NCAR/ParallelIO/issues/2029).
         # NetCDF-only subset of https://github.com/NCAR/ParallelIO/pull/2031.
         patch("pr2031-netcdf-only.patch")
+
+
+    def check(self):
+        with working_dir(self.build_directory):
+            make("check")
