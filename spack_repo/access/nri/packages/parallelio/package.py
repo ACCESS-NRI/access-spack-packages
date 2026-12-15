@@ -28,4 +28,4 @@ class Parallelio(Parallelio):
 
     def check(self):
         with working_dir(self.build_directory):
-            make("check")
+            make("check", parallel=False)
