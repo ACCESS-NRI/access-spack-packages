@@ -170,3 +170,37 @@ index 74627f64..66534794 100644
      PLOG((2, "compute_maxIObuffersize got totiosize = %lld", totiosize));
 
      /* Share the max io buffer size with all io tasks. */
+diff --git a/tests/cunit/test_rearr.c b/tests/cunit/test_rearr.c
+index 27ed335..636ee5c 100644
+--- a/tests/cunit/test_rearr.c
++++ b/tests/cunit/test_rearr.c
+@@ -259,8 +259,9 @@ int test_compute_maxIObuffersize(MPI_Comm test_comm, int my_rank)
+
+     {
+         /* This is a simple test with one region containing 1 data
+-         * element. */
+-        io_desc_t iodesc;
++         * element. The iodescs here are zeroed because
++         * compute_maxIObuffersize() also reads llen. */
++        io_desc_t iodesc = {0};
+         io_region *ior1;
+         int ndims = 1;
+
+@@ -289,7 +290,7 @@ int test_compute_maxIObuffersize(MPI_Comm test_comm, int my_rank)
+     {
+         /* This also has a single region, but with 2 dims and count
+          * values > 1. */
+-        io_desc_t iodesc;
++        io_desc_t iodesc = {0};
+         io_region *ior2;
+         int ndims = 2;
+
+@@ -323,7 +324,7 @@ int test_compute_maxIObuffersize(MPI_Comm test_comm, int my_rank)
+
+     {
+         /* This test has two regions of different sizes. */
+-        io_desc_t iodesc;
++        io_desc_t iodesc = {0};
+         io_region *ior3;
+         io_region *ior4;
+         int ndims = 2;
