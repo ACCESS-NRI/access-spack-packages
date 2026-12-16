@@ -24,3 +24,10 @@ class Jigsaw(CMakePackage):
     depends_on("cxx", type="build")
     depends_on("cmake@3.9.4:", type="build")
 
+    def patch(self):
+        filter_file(
+            "install (DIRECTORY inc/ DESTINATION include",
+            "install (DIRECTORY ${PROJECT_SOURCE_DIR}/inc/ DESTINATION include",
+            "src/CMakeLists.txt",
+            string=True,
+        )
