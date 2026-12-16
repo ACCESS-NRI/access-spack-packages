@@ -33,6 +33,16 @@ class Ems(MakefilePackage):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
         env.append_flags("CFLAGS", "-I{0}".format(self.spec["jigsaw"].prefix.include))
         env.append_flags("CXXFLAGS", "-I{0}".format(self.spec["jigsaw"].prefix.include))
+        if (
+            self.spec.satisfies("%gcc")
+            or self.spec.satisfies("%clang")
+            or self.spec.satisfies("%apple-clang")
+            or self.spec.satisfies("%intel")
+            or self.spec.satisfies("%oneapi")
+        ):
+            env.append_flags("CFLAGS", "-std=gnu99 -fgnu89-inline")
+        else:
+            env.append_flags("CFLAGS", "-std=gnu99")
 
     def edit(self, spec, prefix):
         # Ecology calls these model functions without declarations, which modern C compilers reject.
@@ -75,6 +85,29 @@ class Ems(MakefilePackage):
             "model/hd-us/control/scheduler.c",
             string=True,
         )
+        # EMS uses CFLAGS for both C and C++ in some makefiles; keep GNU
+        # inline semantics confined to C builds.
+        lib_makefile = FileFilter("lib/makefile.in")
+        lib_makefile.filter(
+            r"^ CFLAGS= -I\./include @CFLAGS@ @PROJINC@",
+            " CFLAGS= -I./include @CFLAGS@ @PROJINC@\n"
+            " CXXFLAGS= -I./include @CXXFLAGS@ @PROJINC@",
+        )
+        lib_makefile.filter(
+            r"\$\(CC\) \$\(CFLAGS\) \$\(NETCDFINC\)",
+            "$(CXX) $(CXXFLAGS) $(NETCDFINC)",
+        )
+
+        for directory in ("model/hd", "model/hd-us"):
+            makefile = FileFilter("{0}/makefile.in".format(directory))
+            makefile.filter(
+                r"^ CFLAGS=@CFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
+                " CFLAGS=@CFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@\n"
+                " CXXFLAGS=@CXXFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
+            )
+            makefile.filter(r"\$\(CXX\) -c \$\(CFLAGS\)", "$(CXX) -c $(CXXFLAGS)")
+            makefile.filter(r"\$\(CXX\) \$\(CFLAGS\)", "$(CXX) $(CXXFLAGS)")
+
         configure = Executable("./conf/configure")
         configure_args = [
             "--prefix={0}".format(prefix),
