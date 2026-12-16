@@ -33,7 +33,7 @@ class Ems(MakefilePackage):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
         env.append_flags(
             "CFLAGS",
-            "-std=gnu99 -Wno-implicit-function-declaration -DINLINE=static",
+            "-std=gnu99 -fgnu89-inline -Wno-implicit-function-declaration",
         )
 
     def edit(self, spec, prefix):
@@ -51,6 +51,28 @@ class Ems(MakefilePackage):
             filter_file("MAXDOUBLE", "DBL_MAX", "lib/geom/poly.c", string=True)
             # The grid code needs integer limits, not the unavailable values.h.
             filter_file("#include <values.h>", "#include <limits.h>", "lib/grid/xytoij.c", string=True)
+        # Keep GNU-style C inline semantics out of C++ compilation.
+        lib_makefile = FileFilter("lib/makefile.in")
+        lib_makefile.filter(
+            r"^ CFLAGS= -I\./include @CFLAGS@ @PROJINC@",
+            " CFLAGS= -I./include @CFLAGS@ @PROJINC@\n"
+            " CXXFLAGS= -I./include @CXXFLAGS@ @PROJINC@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
+        )
+        lib_makefile.filter(
+            r"\$\(CC\) \$\(CFLAGS\) \$\(NETCDFINC\)",
+            "$(CXX) $(CXXFLAGS) $(NETCDFINC)",
+        )
+
+        for directory in ("model/hd", "model/hd-us"):
+            makefile = FileFilter("{0}/makefile.in".format(directory))
+            makefile.filter(
+                r"^ CFLAGS=@CFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
+                " CFLAGS=@CFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@\n"
+                " CXXFLAGS=@CXXFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
+            )
+            makefile.filter(r"\$\(CXX\) -c \$\(CFLAGS\)", "$(CXX) -c $(CXXFLAGS)")
+            makefile.filter(r"\$\(CXX\) \$\(CFLAGS\)", "$(CXX) $(CXXFLAGS)")
+
         # COMPAS calls concave_hull without declaring its pointer return type.
         filter_file(
             "point *convex_hull(point *v,  int *count);",
