@@ -16,10 +16,6 @@ class Esmf(Esmf):
 
     variant("accessnri", default=False, sticky=True, when="@8.0.1:8.9.1", description="Add ACCESS-NRI patches")
 
-    # Out-of-bounds write in the bundled Zoltan with OpenMPI 5
-    # (https://github.com/ACCESS-NRI/access-spack-packages/issues/545).
-    # Upstream PR: https://github.com/esmf-org/esmf/pull/619. This patch fixes it
-    # with built-in MPI reductions instead, as suggested in review.
-    # lb_balance.c is identical in every release from 8.0.1 to 8.9.1, and the
-    # patched file builds in each.
+    # Out-of-bounds write in the bundled Zoltan with OpenMPI 5, using built-in MPI reductions
+    # as suggested in review of https://github.com/esmf-org/esmf/pull/619
     patch("pr619-builtin-ops.patch", when="+accessnri")
