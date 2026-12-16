@@ -33,7 +33,7 @@ class Ems(MakefilePackage):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
         env.append_flags(
             "CFLAGS",
-            "-std=gnu99 -fgnu89-inline -Wno-implicit-function-declaration",
+            "-std=gnu99 -Wno-implicit-function-declaration -DINLINE=static",
         )
 
     def edit(self, spec, prefix):
