@@ -31,54 +31,46 @@ class Ems(MakefilePackage):
 
     def setup_build_environment(self, env):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
-        env.append_flags(
-            "CFLAGS",
-            "-std=gnu99 -fgnu89-inline -Wno-implicit-function-declaration",
-        )
 
     def edit(self, spec, prefix):
-        if spec.satisfies("platform=darwin"):
-            # Upstream's library search does not recognize macOS shared libraries.
-            filter_file(
-                "for ac_extension in a so sl;",
-                "for ac_extension in a so sl dylib;",
-                "conf/configure",
-                string=True,
-            )
-            # macOS lacks values.h; use the standard floating-point limits instead.
-            filter_file("#include <values.h>", "#include <float.h>", "lib/geom/poly.c", string=True)
-            # MAXDOUBLE comes from values.h; DBL_MAX is its standard equivalent.
-            filter_file("MAXDOUBLE", "DBL_MAX", "lib/geom/poly.c", string=True)
-            # The grid code needs integer limits, not the unavailable values.h.
-            filter_file("#include <values.h>", "#include <limits.h>", "lib/grid/xytoij.c", string=True)
-        # Keep GNU-style C inline semantics out of C++ compilation.
-        lib_makefile = FileFilter("lib/makefile.in")
-        lib_makefile.filter(
-            r"^ CFLAGS= -I\./include @CFLAGS@ @PROJINC@",
-            " CFLAGS= -I./include @CFLAGS@ @PROJINC@\n"
-            " CXXFLAGS= -I./include @CXXFLAGS@ @PROJINC@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
+        # Ecology calls these model functions without declarations, which modern C compilers reject.
+        filter_file(
+            '#include "bio_opt.h"',
+            '#include "bio_opt.h"\n'
+            "void write_text_att(int, int, const char *, const char *);\n"
+            "void write_date_created(int);",
+            "model/lib/ecology/include/ecology_internal.h",
+            string=True,
         )
-        lib_makefile.filter(
-            r"\$\(CC\) \$\(CFLAGS\) \$\(NETCDFINC\)",
-            "$(CXX) $(CXXFLAGS) $(NETCDFINC)",
-        )
-
-        for directory in ("model/hd", "model/hd-us"):
-            makefile = FileFilter("{0}/makefile.in".format(directory))
-            makefile.filter(
-                r"^ CFLAGS=@CFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
-                " CFLAGS=@CFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@\n"
-                " CXXFLAGS=@CXXFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
-            )
-            makefile.filter(r"\$\(CXX\) -c \$\(CFLAGS\)", "$(CXX) -c $(CXXFLAGS)")
-            makefile.filter(r"\$\(CXX\) \$\(CFLAGS\)", "$(CXX) $(CXXFLAGS)")
-
         # COMPAS calls concave_hull without declaring its pointer return type.
         filter_file(
             "point *convex_hull(point *v,  int *count);",
             "point *convex_hull(point *v,  int *count);\n"
             "point *concave_hull(delaunay *, point *, int *, int *, int **);",
             "model/hd-us/include/proto.h",
+            string=True,
+        )
+        # Declare the ecology tracer predicate before its first use.
+        filter_file(
+            "int is_tracer_type_optical(int type);",
+            "int is_tracer_type_ecology(int type);\nint is_tracer_type_optical(int type);",
+            "model/hd-us/tracers/tracer_info.c",
+            string=True,
+        )
+        # Semaphore fields exist only when pthread support is enabled.
+        filter_file(
+            "  e->sm_fill = NULL;",
+            "#ifdef HAVE_PTHREADS\n  e->sm_fill = NULL;",
+            "model/hd/control/scheduler.c",
+            "model/hd-us/control/scheduler.c",
+            string=True,
+        )
+        # Close the pthread guard after initializing both semaphore fields.
+        filter_file(
+            "  e->sm_dump = NULL;",
+            "  e->sm_dump = NULL;\n#endif",
+            "model/hd/control/scheduler.c",
+            "model/hd-us/control/scheduler.c",
             string=True,
         )
         configure = Executable("./conf/configure")
