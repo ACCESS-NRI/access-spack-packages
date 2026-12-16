@@ -108,6 +108,31 @@ class Ems(MakefilePackage):
             makefile.filter(r"\$\(CXX\) -c \$\(CFLAGS\)", "$(CXX) -c $(CXXFLAGS)")
             makefile.filter(r"\$\(CXX\) \$\(CFLAGS\)", "$(CXX) $(CXXFLAGS)")
 
+        filter_file(
+            "aval = calloc(alen, ncw_sizeof(atype));",
+            "aval = (char *)calloc(alen, ncw_sizeof(atype));",
+            "lib/io/ncw.c",
+            string=True,
+        )
+        filter_file(
+            "*vids = malloc(nallocated * sizeof(int));",
+            "*vids = (int *)malloc(nallocated * sizeof(int));",
+            "lib/io/ncw.c",
+            string=True,
+        )
+        filter_file(
+            "*vids = realloc(vids, nallocated * sizeof(int));",
+            "*vids = (int *)realloc(vids, nallocated * sizeof(int));",
+            "lib/io/ncw.c",
+            string=True,
+        )
+        filter_file(
+            "df->type = type;",
+            "df->type = (DataFileType)type;",
+            "lib/io/datafile.c",
+            string=True,
+        )
+
         configure = Executable("./conf/configure")
         configure_args = [
             "--prefix={0}".format(prefix),
