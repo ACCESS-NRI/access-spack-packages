@@ -31,20 +31,31 @@ class Ems(MakefilePackage):
 
     def setup_build_environment(self, env):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
-        env.append_flags("CFLAGS", "-I{0}".format(self.spec["jigsaw"].prefix.include))
-        env.append_flags("CXXFLAGS", "-I{0}".format(self.spec["jigsaw"].prefix.include))
-        if (
-            self.spec.satisfies("%gcc")
-            or self.spec.satisfies("%clang")
-            or self.spec.satisfies("%apple-clang")
-            or self.spec.satisfies("%intel")
-            or self.spec.satisfies("%oneapi")
-        ):
-            env.append_flags("CFLAGS", "-std=gnu99 -fgnu89-inline")
-        else:
-            env.append_flags("CFLAGS", "-std=gnu99")
 
     def edit(self, spec, prefix):
+        if spec.satisfies("platform=darwin"):
+            # Upstream's library search does not recognize macOS shared libraries.
+            filter_file(
+                "for ac_extension in a so sl;",
+                "for ac_extension in a so sl dylib;",
+                "conf/configure",
+                string=True,
+            )
+            # macOS lacks values.h; use the standard floating-point limits instead.
+            filter_file("#include <values.h>", "#include <float.h>", "lib/geom/poly.c", string=True)
+            # MAXDOUBLE comes from values.h; DBL_MAX is its standard equivalent.
+            filter_file("MAXDOUBLE", "DBL_MAX", "lib/geom/poly.c", string=True)
+            # The grid code needs integer limits, not the unavailable values.h.
+            filter_file("#include <values.h>", "#include <limits.h>", "lib/grid/xytoij.c", string=True)
+            # Replace the nonstandard finite() with the C99 isfinite() macro.
+            filter_file(
+                r"\bfinite\(",
+                "isfinite(",
+                "model/lib/ecology/cell.c",
+                "model/lib/ecology/ecofunct.c",
+                "model/lib/sediments/hd2sed.c",
+                "model/lib/sediments/sed2hd.c",
+            )
         # Ecology calls these model functions without declarations, which modern C compilers reject.
         filter_file(
             '#include "bio_opt.h"',
@@ -85,54 +96,6 @@ class Ems(MakefilePackage):
             "model/hd-us/control/scheduler.c",
             string=True,
         )
-        # EMS uses CFLAGS for both C and C++ in some makefiles; keep GNU
-        # inline semantics confined to C builds.
-        lib_makefile = FileFilter("lib/makefile.in")
-        lib_makefile.filter(
-            r"^ CFLAGS= -I\./include @CFLAGS@ @PROJINC@",
-            " CFLAGS= -I./include @CFLAGS@ @PROJINC@\n"
-            " CXXFLAGS= -I./include @CXXFLAGS@ @PROJINC@",
-        )
-        lib_makefile.filter(
-            r"\$\(CC\) \$\(CFLAGS\) \$\(NETCDFINC\)",
-            "$(CXX) $(CXXFLAGS) $(NETCDFINC)",
-        )
-
-        for directory in ("model/hd", "model/hd-us"):
-            makefile = FileFilter("{0}/makefile.in".format(directory))
-            makefile.filter(
-                r"^ CFLAGS=@CFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
-                " CFLAGS=@CFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@\n"
-                " CXXFLAGS=@CXXFLAGS@ @PTHREAD_CFLAG@ @OPENMP_CFLAGS@",
-            )
-            makefile.filter(r"\$\(CXX\) -c \$\(CFLAGS\)", "$(CXX) -c $(CXXFLAGS)")
-            makefile.filter(r"\$\(CXX\) \$\(CFLAGS\)", "$(CXX) $(CXXFLAGS)")
-
-        filter_file(
-            "aval = calloc(alen, ncw_sizeof(atype));",
-            "aval = (char *)calloc(alen, ncw_sizeof(atype));",
-            "lib/io/ncw.c",
-            string=True,
-        )
-        filter_file(
-            "*vids = malloc(nallocated * sizeof(int));",
-            "*vids = (int *)malloc(nallocated * sizeof(int));",
-            "lib/io/ncw.c",
-            string=True,
-        )
-        filter_file(
-            "*vids = realloc(vids, nallocated * sizeof(int));",
-            "*vids = (int *)realloc(vids, nallocated * sizeof(int));",
-            "lib/io/ncw.c",
-            string=True,
-        )
-        filter_file(
-            "df->type = type;",
-            "df->type = (DataFileType)type;",
-            "lib/io/datafile.c",
-            string=True,
-        )
-
         configure = Executable("./conf/configure")
         configure_args = [
             "--prefix={0}".format(prefix),
