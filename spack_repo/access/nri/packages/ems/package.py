@@ -31,7 +31,10 @@ class Ems(MakefilePackage):
 
     def setup_build_environment(self, env):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
-        env.append_flags("CFLAGS", "-std=gnu99 -Wno-implicit-function-declaration")
+        env.append_flags(
+            "CFLAGS",
+            "-std=gnu99 -fgnu89-inline -Wno-implicit-function-declaration",
+        )
 
     def edit(self, spec, prefix):
         if spec.satisfies("platform=darwin"):
