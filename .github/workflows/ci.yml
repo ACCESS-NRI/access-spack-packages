@@ -145,6 +145,7 @@ jobs:
       spack-ref: ${{ needs.setup-ci.outputs.spack-ref }}
       ref: ${{ matrix.package.ref }}
       allow-ssh-into-spack-install: false
+      run-self-hosted: false
       # container-image-version: :rocky
     secrets:
       spack-install-command-pat: ${{ secrets.SPACK_INSTALL_COMMAND_PAT }}
