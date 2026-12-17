@@ -17,7 +17,6 @@ class Jigsaw(CMakePackage):
     license("LicenseRef-JIGSAW", checked_by="aidan")
 
     maintainers("aidan", "helenmacdonald")
-    version("develop", branch="master", preferred=True, no_cache=True)
     version("0.9.14", tag="0.9.14", commit="e848583231b6d8a2a366037fa45123a819d4eec2")
 
     depends_on("c", type="build")
