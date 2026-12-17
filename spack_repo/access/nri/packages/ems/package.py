@@ -35,6 +35,13 @@ class Ems(MakefilePackage):
             env.append_flags("CFLAGS", "-std=gnu17")
 
     def edit(self, spec, prefix):
+        if spec.satisfies("%c=gcc@15:"):
+            filter_file(
+                r"^INLINE ",
+                "",
+                "model/hd/outputs/dumpfile.c",
+                "model/hd-us/outputs/dumpfile.c",
+            )
         # Ecology calls these model functions without declarations, which modern C compilers reject.
         filter_file(
             '#include "bio_opt.h"',
