@@ -33,29 +33,6 @@ class Ems(MakefilePackage):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
 
     def edit(self, spec, prefix):
-        if spec.satisfies("platform=darwin"):
-            # Upstream's library search does not recognize macOS shared libraries.
-            filter_file(
-                "for ac_extension in a so sl;",
-                "for ac_extension in a so sl dylib;",
-                "conf/configure",
-                string=True,
-            )
-            # macOS lacks values.h; use the standard floating-point limits instead.
-            filter_file("#include <values.h>", "#include <float.h>", "lib/geom/poly.c", string=True)
-            # MAXDOUBLE comes from values.h; DBL_MAX is its standard equivalent.
-            filter_file("MAXDOUBLE", "DBL_MAX", "lib/geom/poly.c", string=True)
-            # The grid code needs integer limits, not the unavailable values.h.
-            filter_file("#include <values.h>", "#include <limits.h>", "lib/grid/xytoij.c", string=True)
-            # Replace the nonstandard finite() with the C99 isfinite() macro.
-            filter_file(
-                r"\bfinite\(",
-                "isfinite(",
-                "model/lib/ecology/cell.c",
-                "model/lib/ecology/ecofunct.c",
-                "model/lib/sediments/hd2sed.c",
-                "model/lib/sediments/sed2hd.c",
-            )
         # Ecology calls these model functions without declarations, which modern C compilers reject.
         filter_file(
             '#include "bio_opt.h"',
@@ -80,22 +57,6 @@ class Ems(MakefilePackage):
             "model/hd-us/tracers/tracer_info.c",
             string=True,
         )
-        # Semaphore fields exist only when pthread support is enabled.
-        filter_file(
-            "  e->sm_fill = NULL;",
-            "#ifdef HAVE_PTHREADS\n  e->sm_fill = NULL;",
-            "model/hd/control/scheduler.c",
-            "model/hd-us/control/scheduler.c",
-            string=True,
-        )
-        # Close the pthread guard after initializing both semaphore fields.
-        filter_file(
-            "  e->sm_dump = NULL;",
-            "  e->sm_dump = NULL;\n#endif",
-            "model/hd/control/scheduler.c",
-            "model/hd-us/control/scheduler.c",
-            string=True,
-        )
         configure = Executable("./conf/configure")
         configure_args = [
             "--prefix={0}".format(prefix),
@@ -104,6 +65,9 @@ class Ems(MakefilePackage):
         if spec.satisfies("+openmp"):
             configure_args.append("--enable-omp")
         configure(*configure_args)
+        with open("lib/include/ems_conf.h") as config:
+            if "#define HAVE_PTHREADS 1" not in config.read():
+                raise RuntimeError("EMS requires pthreads, but configure did not detect pthread.h")
 
         # Link COMPAS against Spack's JIGSAW rather than the bundled copy.
         makefile = FileFilter("model/hd-us/makefile")
