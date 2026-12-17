@@ -2,10 +2,8 @@
 #
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
-# Spack finds a package's builder by looking up the builder class name in the
-# module that defines the package class, so the builtin ESMF builders must be
-# imported here.  Without MakefileBuilder the generic one is used and the
-# ESMF_* build environment is never set; PythonPipBuilder is needed for +python.
+# Spack looks up builders in the package's own module, so import the builtin ESMF
+# builders (MakefileBuilder sets the ESMF_* build env; PythonPipBuilder is for +python).
 from spack_repo.builtin.packages.esmf.package import Esmf, MakefileBuilder, PythonPipBuilder  # noqa: F401
 from spack.package import *
 
