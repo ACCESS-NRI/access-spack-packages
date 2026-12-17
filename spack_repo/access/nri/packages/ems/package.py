@@ -31,6 +31,8 @@ class Ems(MakefilePackage):
 
     def setup_build_environment(self, env):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
+        if self.spec.satisfies("%c=gcc@15:"):
+            env.append_flags("CFLAGS", "-std=gnu17")
 
     def edit(self, spec, prefix):
         # Ecology calls these model functions without declarations, which modern C compilers reject.
