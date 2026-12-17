@@ -32,10 +32,12 @@ class Ems(MakefilePackage):
     def setup_build_environment(self, env):
         env.set("NETCDF_ROOT", self.spec["netcdf-c"].prefix)
         if self.spec.satisfies("%c=gcc@15:"):
+            # GCC 15 defaults to C23, which rejects legacy empty-parameter declarations.
             env.append_flags("CFLAGS", "-std=gnu17")
 
     def edit(self, spec, prefix):
         if spec.satisfies("%c=gcc@15:"):
+            # C17 inline definitions may not emit the symbols needed by dumpfile callers.
             filter_file(
                 r"^INLINE ",
                 "",
