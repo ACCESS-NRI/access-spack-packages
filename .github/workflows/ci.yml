@@ -125,7 +125,7 @@ jobs:
           echo "spack-config-ref=$default_spack_config_ref" >> $GITHUB_OUTPUT
 
   ci:
-    name: CI
+    name: CI (${{ matrix.package.template_value }}, ${{ matrix.package.repository }}/${{ matrix.package.filepath }})
     needs:
       - setup-ci
     strategy:
