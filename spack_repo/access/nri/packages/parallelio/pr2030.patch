@@ -1,0 +1,86 @@
+diff --git a/src/clib/pioc.c b/src/clib/pioc.c
+index 1be5923..af2a7d1 100644
+--- a/src/clib/pioc.c
++++ b/src/clib/pioc.c
+@@ -1259,7 +1259,9 @@ PIOc_InitDecomp_bc(int iosysid, int pio_type, int ndims, const int *gdimlen,
+  * @param stride the offset between io tasks in the comp_comm. The mod
+  * operator is used when computing the IO tasks with the formula:
+  * <pre>ios->ioranks[i] = (base + i * ustride) % ios->num_comptasks</pre>.
+- * @param base the comp_comm index of the first io task.
++ * stride must be >= 1, and (num_iotasks - 1) * stride must be less
++ * than the size of comp_comm, so that the IO tasks are distinct.
++ * @param base the comp_comm index of the first io task (>= 0).
+  * @param rearr the rearranger to use by default, this may be
+  * overriden in the PIO_init_decomp(). The rearranger is not used
+  * until the decomposition is initialized.
+@@ -1303,7 +1305,8 @@ PIOc_Init_Intracomm(MPI_Comm comp_comm, int num_iotasks, int stride, int base,
+           "rearr = %d", comp_comm, num_iotasks, stride, base, rearr));
+
+     /* Check the inputs. */
+-    if (!iosysidp || num_iotasks < 1 || num_iotasks * stride > num_comptasks)
++    if (!iosysidp || num_iotasks < 1 || stride < 1 || base < 0 ||
++        (num_iotasks - 1) * stride >= num_comptasks)
+         return pio_err(NULL, NULL, PIO_EINVAL, __FILE__, __LINE__);
+
+
+diff --git a/tests/cunit/test_iosystem2_simple.c b/tests/cunit/test_iosystem2_simple.c
+index 863d94f..e59847a 100644
+--- a/tests/cunit/test_iosystem2_simple.c
++++ b/tests/cunit/test_iosystem2_simple.c
+@@ -87,12 +87,55 @@ int main(int argc, char **argv)
+             MPIERR(ret);
+
+         /* Check that some bad inputs are rejected. */
+-        if (PIOc_Init_Intracomm(newcomm, new_size, STRIDE + 30, BASE, REARRANGER,
++        if (PIOc_Init_Intracomm(newcomm, new_size + 1, STRIDE + 30, BASE, REARRANGER,
+                                 &iosysid) != PIO_EINVAL)
+             return ERR_WRONG;
+         if (PIOc_Init_Intracomm(newcomm, new_size, STRIDE, BASE, REARRANGER, NULL) != PIO_EINVAL)
+             return ERR_WRONG;
+
++        /* stride must be >= 1, base >= 0, and the IO tasks must be
++         * distinct: (num_iotasks - 1) * stride < ntasks. */
++        if (PIOc_Init_Intracomm(test_comm, TARGET_NTASKS + 1, STRIDE, BASE, REARRANGER,
++                                &iosysid) != PIO_EINVAL)
++            return ERR_WRONG;
++        if (PIOc_Init_Intracomm(test_comm, 1, 0, BASE, REARRANGER, &iosysid) != PIO_EINVAL)
++            return ERR_WRONG;
++        if (PIOc_Init_Intracomm(test_comm, 1, STRIDE, -1, REARRANGER, &iosysid) != PIO_EINVAL)
++            return ERR_WRONG;
++
++        /* num_iotasks * stride may be more than ntasks, as long as the
++         * IO tasks are distinct (https://github.com/NCAR/ParallelIO/issues/1986).
++         * Here the only IO task is rank 1. */
++        {
++            int iosysid_stride;
++            bool ioproc;
++            if ((ret = PIOc_Init_Intracomm(test_comm, 1, TARGET_NTASKS + 1, 1, REARRANGER,
++                                           &iosysid_stride)))
++                ERR(ret);
++            if ((ret = PIOc_iam_iotask(iosysid_stride, &ioproc)))
++                ERR(ret);
++            if (ioproc != (my_rank == 1))
++                ERR(ERR_WRONG);
++            if ((ret = PIOc_free_iosystem(iosysid_stride)))
++                ERR(ret);
++        }
++
++        /* IO tasks wrap around when base + (num_iotasks - 1) * stride >=
++         * ntasks: here every task is an IO task (ranks 1, 0). */
++        {
++            int iosysid_wrap;
++            bool ioproc;
++            if ((ret = PIOc_Init_Intracomm(test_comm, TARGET_NTASKS, STRIDE, 1, REARRANGER,
++                                           &iosysid_wrap)))
++                ERR(ret);
++            if ((ret = PIOc_iam_iotask(iosysid_wrap, &ioproc)))
++                ERR(ret);
++            if (!ioproc)
++                ERR(ERR_WRONG);
++            if ((ret = PIOc_free_iosystem(iosysid_wrap)))
++                ERR(ret);
++        }
++
+         /* Initialize an intracomm for evens/odds. */
+         if ((ret = PIOc_Init_Intracomm(newcomm, new_size, STRIDE, BASE, REARRANGER, &iosysid)))
+             ERR(ret);
